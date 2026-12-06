@@ -116,6 +116,86 @@ class TestDataFreshness(unittest.TestCase):
             3.42,
             places=1,
         )
+    def test_malformed_wqmis_metadata_is_invalid(self):
+        rainfall_df = pd.DataFrame()
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            metadata_path = Path(temp_dir) / "metadata.json"
+            metadata_path.write_text(
+                '{"fetched_at_ist": invalid}',
+                encoding="utf-8",
+            )
+
+            report = build_data_freshness_report(
+                rainfall_df,
+                metadata_path,
+                now=self.now,
+            ).set_index("source")
+
+        self.assertEqual(
+            report.loc["JJM/WQMIS WQ6", "status"],
+            "INVALID_METADATA",
+        )
+
+    def test_non_object_wqmis_metadata_is_invalid(self):
+        rainfall_df = pd.DataFrame()
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            metadata_path = Path(temp_dir) / "metadata.json"
+            metadata_path.write_text(
+                '["unexpected", "list"]',
+                encoding="utf-8",
+            )
+
+            report = build_data_freshness_report(
+                rainfall_df,
+                metadata_path,
+                now=self.now,
+            ).set_index("source")
+
+        self.assertEqual(
+            report.loc["JJM/WQMIS WQ6", "status"],
+            "INVALID_METADATA",
+        )
+    def test_invalid_utf8_wqmis_metadata_is_invalid(self):
+        rainfall_df = pd.DataFrame()
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            metadata_path = Path(temp_dir) / "metadata.json"
+            metadata_path.write_bytes(b"\xff\xfe\xfa")
+
+            report = build_data_freshness_report(
+                rainfall_df,
+                metadata_path,
+                now=self.now,
+            ).set_index("source")
+
+        self.assertEqual(
+            report.loc["JJM/WQMIS WQ6", "status"],
+            "INVALID_METADATA",
+        )
+
+    def test_valid_metadata_without_timestamp_is_unknown(self):
+        rainfall_df = pd.DataFrame()
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            metadata_path = Path(temp_dir) / "metadata.json"
+            metadata_path.write_text(
+                json.dumps({"financial_year": "2026-2027"}),
+                encoding="utf-8",
+            )
+
+            report = build_data_freshness_report(
+                rainfall_df,
+                metadata_path,
+                now=self.now,
+            ).set_index("source")
+
+        self.assertEqual(
+            report.loc["JJM/WQMIS WQ6", "status"],
+            "UNKNOWN",
+        )
+
 
 
     def test_rainfall_observation_near_limit(self):

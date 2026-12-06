@@ -155,14 +155,44 @@ def build_data_freshness_report(
     # WQ6 retrieval metadata
     metadata_path = Path(wqmis_metadata_path)
     metadata = {}
+    metadata_status = "UNKNOWN"
+    metadata_detail = (
+        "Verified retrieval timestamp unavailable. "
+        "Next successful WQ6 refresh will create metadata."
+    )
 
     if metadata_path.exists():
         try:
             metadata = json.loads(
                 metadata_path.read_text(encoding="utf-8")
             )
-        except (OSError, json.JSONDecodeError):
+
+            if not isinstance(metadata, dict):
+                metadata = {}
+                metadata_status = "INVALID_METADATA"
+                metadata_detail = (
+                    "WQ6 metadata must contain a JSON object."
+                )
+            else:
+                metadata_status = "UNKNOWN"
+                metadata_detail = (
+                    "Valid metadata found, but retrieval timestamp "
+                    "is unavailable."
+                )
+
+        except (json.JSONDecodeError, UnicodeDecodeError):
             metadata = {}
+            metadata_status = "INVALID_METADATA"
+            metadata_detail = (
+                "WQ6 metadata contains malformed JSON."
+            )
+
+        except OSError:
+            metadata = {}
+            metadata_status = "METADATA_READ_ERROR"
+            metadata_detail = (
+                "WQ6 metadata file exists but could not be read."
+            )
 
     wqmis = assess_retrieval_timestamp(
         metadata.get("fetched_at_ist"),
@@ -170,21 +200,23 @@ def build_data_freshness_report(
         now=now,
     )
 
+    if metadata_status == "UNKNOWN" and wqmis["retrieved_at_ist"]:
+        metadata_status = wqmis["status"]
+        metadata_detail = (
+            f"Financial year: "
+            f"{metadata.get('financial_year', 'Unknown')}. "
+            "Refresh cadence not configured; age is informational."
+        )
+
     rows.append({
         "source": "JJM/WQMIS WQ6",
-        "status": wqmis["status"],
+        "status": metadata_status,
         "retrieved_at_ist": wqmis["retrieved_at_ist"],
         "age_days": wqmis["age_days"],
         "latest_observation_date": None,
         "observation_age_days": None,
         "observation_status": "NOT_APPLICABLE",
-        "detail": (
-            f"Financial year: {metadata.get('financial_year', 'Unknown')}. "
-            "Refresh cadence not configured; age is informational."
-            if metadata
-            else "Verified retrieval timestamp unavailable. "
-                 "Next successful WQ6 refresh will create metadata."
-        ),
+        "detail": metadata_detail,
     })
 
     return pd.DataFrame(rows)
