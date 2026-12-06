@@ -115,17 +115,22 @@ def build_data_freshness_report(
                 else datetime.now(IST)
             )
 
-            observation_age = round(
-                max(
-                    0,
-                    (current - parsed_observation).total_seconds()
-                    / 86400,
-                ),
-                2,
-            )
+            age_seconds = (
+                current - parsed_observation
+            ).total_seconds()
 
-    if observation_age is None:
+            if age_seconds < 0:
+                observation_age = None
+            else:
+                observation_age = round(
+                    age_seconds / 86400,
+                    2,
+                )
+
+    if observation_date is None:
         observation_status = "UNKNOWN"
+    elif observation_age is None:
+        observation_status = "INVALID_FUTURE_TIMESTAMP"
     elif observation_age > observation_max_age_days:
         observation_status = "STALE"
     elif observation_age >= observation_max_age_days * 0.85:

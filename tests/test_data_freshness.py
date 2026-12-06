@@ -150,6 +150,26 @@ class TestDataFreshness(unittest.TestCase):
         rainfall = report.set_index("source").loc["Rainfall (ERA5)"]
         self.assertEqual(rainfall["observation_status"], "STALE")
 
+    def test_future_rainfall_observation_is_flagged(self):
+        rainfall_df = pd.DataFrame({
+            "retrieved_at_ist": ["2026-11-02T10:00:00+05:30"],
+            "rainfall_window_end": ["2026-11-04"],
+        })
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            report = build_data_freshness_report(
+                rainfall_df,
+                Path(temp_dir) / "missing.json",
+                now=self.now,
+            )
+
+        rainfall = report.set_index("source").loc["Rainfall (ERA5)"]
+
+        self.assertEqual(
+            rainfall["observation_status"],
+            "INVALID_FUTURE_TIMESTAMP",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
