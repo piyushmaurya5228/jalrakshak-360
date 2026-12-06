@@ -47,7 +47,12 @@ def _prepare(frame, name, labelled):
     if source.isna().any() or source.eq("").any():
         raise ValueError(f"{name} contains blank data_source values.")
 
-    feature_dates = pd.to_datetime(result["feature_as_of_date"], errors="coerce", utc=True)
+    feature_dates = pd.to_datetime(
+        result["feature_as_of_date"],
+        format="mixed",
+        errors="coerce",
+        utc=True,
+    )
     if feature_dates.isna().any():
         raise ValueError(f"{name} has missing or invalid feature_as_of_date values.")
     result["feature_as_of_date"] = feature_dates
@@ -93,7 +98,12 @@ def _prepare(frame, name, labelled):
             "label_window_end", "label_reviewed_at",
         )
         for col in date_fields:
-            parsed = pd.to_datetime(result[col], errors="coerce", utc=True)
+            parsed = pd.to_datetime(
+                result[col],
+                format="mixed",
+                errors="coerce",
+                utc=True,
+            )
             if parsed.isna().any():
                 raise ValueError(f"{name} has missing or invalid {col} values.")
             result[col] = parsed
