@@ -12,18 +12,18 @@ class TestWQMISMapper(unittest.TestCase):
         output = Path("data/processed/test_wqmis_risk.csv")
 
         df = build_wqmis_risk_data(
-            "data/raw/wqmis_up_2025_2026.csv",
+            "data/raw/wqmis_up_2026_2027.csv",
             output,
         )
 
         self.assertEqual(len(df), 75)
         self.assertEqual(
             int((df["contamination_burden"] > 0).sum()),
-            40,
+            16,
         )
         self.assertEqual(
             int(df["contamination_burden"].max()),
-            91,
+            77,
         )
 
         self.assertTrue(
